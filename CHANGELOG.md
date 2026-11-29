@@ -7,6 +7,12 @@ publishes that version to PyPI.
 
 ## [Unreleased]
 
+- Add the optional `hansen_reference=False` CMA-ES flag to the Python
+  and native C++ APIs, including ask/tell and optimizer sequences. The
+  reference strategy uses positive covariance updates, a smooth box map,
+  and the reference population and initialization horizon.
+- Add the public IEA Wind Task 37 Case 4 layout example for Python and C++.
+
 ## [2.3.0] - 2026-11-27
 
 ### Changed behavior to expect

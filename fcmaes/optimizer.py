@@ -157,13 +157,14 @@ class Choice(Optimizer):
         return opt.minimize(fun, bounds, guess, sdevs, rg, store)
 
 def de_cma(max_evaluations: Optional[int] = 50000,
-           popsize: Optional[int] = 31,
+           popsize: Optional[int] = None,
            stop_fitness: Optional[float] = -np.inf,
            de_max_evals: Optional[int] = None,
            cma_max_evals: Optional[int] = None,
            ints: Optional[ArrayLike] = None,
            workers: Optional[int]  = None,
-           repair_z: bool = False) -> Sequence:
+           repair_z: bool = False,
+           hansen_reference: bool = False) -> Sequence:
     """Sequence differential evolution -> CMA-ES.
 
     ``repair_z`` (default ``False``) is passed to ``Cma_cpp``, see
@@ -174,19 +175,20 @@ def de_cma(max_evaluations: Optional[int] = 50000,
         de_max_evals = int(de_evals*max_evaluations)
     if cma_max_evals is None:
         cma_max_evals = int((1.0-de_evals)*max_evaluations)
-    opt1 = De_cpp(popsize=popsize, max_evaluations = de_max_evals,
+    opt1 = De_cpp(popsize=31 if popsize is None else popsize, max_evaluations = de_max_evals,
                   stop_fitness = stop_fitness, ints=ints, workers = workers)
     opt2 = Cma_cpp(popsize=popsize, max_evaluations = cma_max_evals,
                    stop_fitness = stop_fitness, workers = workers,
-                   repair_z = repair_z)
+                   repair_z = repair_z, hansen_reference=hansen_reference)
     return Sequence([opt1, opt2])
 
 def jso_cma(max_evaluations: int = 50000,
-            popsize: int = 31,
+            popsize: Optional[int] = None,
             stop_fitness: float = -np.inf,
             *, jso_popsize: int = 0,
             workers: Optional[int] = None,
-            repair_z: bool = False) -> Sequence:
+            repair_z: bool = False,
+            hansen_reference: bool = False) -> Sequence:
     """Native jSO then CMA-ES, with nominal 40%/60% stage budgets.
 
     ``jso_popsize`` controls the first stage and ``popsize`` the second.
@@ -201,16 +203,17 @@ def jso_cma(max_evaluations: int = 50000,
                 stop_fitness=stop_fitness, workers=workers),
         Cma_cpp(max_evaluations=max_evaluations - jso_evaluations, popsize=popsize,
                 stop_fitness=stop_fitness, workers=workers, delayed_update=False,
-                repair_z=repair_z),
+                repair_z=repair_z, hansen_reference=hansen_reference),
     ])
 
 def de_cma_py(max_evaluations: Optional[int] = 50000,
-           popsize: Optional[int] = 31,
+           popsize: Optional[int] = None,
            stop_fitness: Optional[float] = -np.inf,
            de_max_evals: Optional[int] = None,
            cma_max_evals: Optional[int] = None,
            ints: Optional[ArrayLike] = None,
-           workers: Optional[int]  = None) -> Sequence:
+           workers: Optional[int]  = None,
+           hansen_reference: bool = False) -> Sequence:
     """Sequence differential evolution -> CMA-ES in python."""
 
     de_evals = np.random.uniform(0.1, 0.5)
@@ -218,18 +221,20 @@ def de_cma_py(max_evaluations: Optional[int] = 50000,
         de_max_evals = int(de_evals*max_evaluations)
     if cma_max_evals is None:
         cma_max_evals = int((1.0-de_evals)*max_evaluations)
-    opt1 = De_python(popsize=popsize, max_evaluations = de_max_evals,
+    opt1 = De_python(popsize=31 if popsize is None else popsize, max_evaluations = de_max_evals,
                      stop_fitness = stop_fitness, ints=ints, workers = workers)
     opt2 = Cma_python(popsize=popsize, max_evaluations = cma_max_evals,
-                   stop_fitness = stop_fitness, workers = workers)
+                   stop_fitness = stop_fitness, workers = workers,
+                   hansen_reference=hansen_reference)
     return Sequence([opt1, opt2])
 
 def da_cma(max_evaluations: Optional[int] = 50000,
-           popsize: Optional[int] = 31,
+           popsize: Optional[int] = None,
            da_max_evals: Optional[int] = None,
            cma_max_evals: Optional[int] = None,
            stop_fitness: Optional[float] = -np.inf,
-           repair_z: bool = False) -> Sequence:
+           repair_z: bool = False,
+           hansen_reference: bool = False) -> Sequence:
     """Sequence dual annealing -> CMA-ES.
 
     ``repair_z`` (default ``False``) is passed to ``Cma_cpp``, see
@@ -242,7 +247,7 @@ def da_cma(max_evaluations: Optional[int] = 50000,
         cma_max_evals = int((1.0-da_evals)*max_evaluations)
     opt1 = Da_cpp(max_evaluations = da_max_evals, stop_fitness = stop_fitness)
     opt2 = Cma_cpp(popsize=popsize, max_evaluations = cma_max_evals,
-                   stop_fitness = stop_fitness, repair_z = repair_z)
+                   stop_fitness = stop_fitness, repair_z = repair_z, hansen_reference=hansen_reference)
     return Sequence([opt1, opt2])
 
 def de_crfmnes(max_evaluations: Optional[int] = 50000,
@@ -285,12 +290,13 @@ def crfmnes_bite(max_evaluations: Optional[int] = 50000,
     return Sequence([opt1, opt2])
 
 def bite_cma(max_evaluations: Optional[int] = 50000,
-            popsize: Optional[int] = 31,
+            popsize: Optional[int] = None,
             stop_fitness: Optional[float] = -np.inf,
             bite_max_evals: Optional[int] = None,
             cma_max_evals: Optional[int] = None,
             M: Optional[int] = 1,
-            repair_z: bool = False) -> Sequence:
+            repair_z: bool = False,
+            hansen_reference: bool = False) -> Sequence:
     """Sequence Bite -> CMA-ES.
 
     ``repair_z`` (default ``False``) is passed to ``Cma_cpp``, see
@@ -301,19 +307,20 @@ def bite_cma(max_evaluations: Optional[int] = 50000,
         bite_max_evals = int(bite_evals*max_evaluations)
     if cma_max_evals is None:
         cma_max_evals = int((1.0-bite_evals)*max_evaluations)
-    opt1 = Bite_cpp(popsize=popsize, max_evaluations = bite_max_evals,
+    opt1 = Bite_cpp(popsize=31 if popsize is None else popsize, max_evaluations = bite_max_evals,
                    stop_fitness = stop_fitness, M=M)
     opt2 = Cma_cpp(popsize=popsize, max_evaluations = cma_max_evals,
-                  stop_fitness = stop_fitness, repair_z = repair_z)
+                  stop_fitness = stop_fitness, repair_z = repair_z, hansen_reference=hansen_reference)
     return Sequence([opt1, opt2])
 
 def cma_bite(max_evaluations: Optional[int] = 50000,
-            popsize: Optional[int] = 32,
+            popsize: Optional[int] = None,
             stop_fitness: Optional[float] = -np.inf,
             cma_max_evals: Optional[int] = None,
             bite_max_evals: Optional[int] = None,
             M: Optional[int] = 1,
-            repair_z: bool = False) -> Sequence:
+            repair_z: bool = False,
+            hansen_reference: bool = False) -> Sequence:
     """Sequence CMA-ES -> Bite.
 
     ``repair_z`` (default ``False``) is passed to ``Cma_cpp``, see
@@ -324,10 +331,10 @@ def cma_bite(max_evaluations: Optional[int] = 50000,
         cma_max_evals = int(cma_evals*max_evaluations)
     if bite_max_evals is None:
         bite_max_evals = int((1.0-cma_evals)*max_evaluations)
-    opt1 = Cma_cpp(popsize=popsize, max_evaluations = cma_max_evals,
+    opt1 = Cma_cpp(popsize=32 if popsize is None and not hansen_reference else popsize, max_evaluations = cma_max_evals,
                   stop_fitness = stop_fitness, stop_hist = 0,
-                  repair_z = repair_z)
-    opt2 = Bite_cpp(popsize=popsize, max_evaluations = bite_max_evals,
+                  repair_z = repair_z, hansen_reference=hansen_reference)
+    opt2 = Bite_cpp(popsize=32 if popsize is None else popsize, max_evaluations = bite_max_evals,
                    stop_fitness = stop_fitness, M=M)
     return Sequence([opt1, opt2])
 
@@ -444,7 +451,7 @@ class Cma_python(Optimizer):
 
     def __init__(self,
                  max_evaluations: Optional[int] = 50000,
-                 popsize: Optional[int] = 31,
+                 popsize: Optional[int] = None,
                  guess: Optional[ArrayLike] = None,
                  stop_fitness: Optional[float] = -np.inf,
                  sdevs: Optional[float] = None,
@@ -452,12 +459,13 @@ class Cma_python(Optimizer):
                  update_gap: Optional[int] = None,
                  normalize: Optional[bool] = True,
                  serial_fun: Optional[bool] = True,
-                 repair_z: bool = False) -> None:
+                 repair_z: bool = False,
+                 hansen_reference: bool = False) -> None:
         # repair_z (default False): see cmaes.Cmaes; it does not change
         # cmaes.minimize.
 
         Optimizer.__init__(self, max_evaluations, 'cma py')
-        self.popsize = popsize
+        self.popsize = 31 if popsize is None and not hansen_reference else popsize
         self.stop_fitness = stop_fitness
         self.update_gap = update_gap
         self.guess = guess
@@ -466,6 +474,7 @@ class Cma_python(Optimizer):
         self.workers = workers
         self.serial_fun = serial_fun
         self.repair_z = repair_z
+        self.hansen_reference = hansen_reference
 
     def minimize(self,
                  fun: Callable[[ArrayLike], float],
@@ -486,7 +495,8 @@ class Cma_python(Optimizer):
                 update_gap = self.update_gap,
                 workers = self.workers,
                 serial_fun = self.serial_fun,
-                repair_z = self.repair_z)
+                repair_z = self.repair_z,
+                hansen_reference=self.hansen_reference)
         return ret.x, ret.fun, ret.nfev
 
 class Cma_cpp(Optimizer):
@@ -494,7 +504,7 @@ class Cma_cpp(Optimizer):
 
     def __init__(self,
                  max_evaluations: Optional[int] = 50000,
-                 popsize: Optional[int] = 31,
+                 popsize: Optional[int] = None,
                  guess: Optional[ArrayLike] = None,
                  stop_fitness: Optional[float] = -np.inf,
                  sdevs: Optional[float] = None,
@@ -503,12 +513,13 @@ class Cma_cpp(Optimizer):
                  normalize: Optional[bool] = True,
                  delayed_update: Optional[bool] = True,
                  stop_hist: Optional[int] = -1,
-                 repair_z: bool = False) -> None:
+                 repair_z: bool = False,
+                 hansen_reference: bool = False) -> None:
         # repair_z: see cmaescpp.minimize; the default False is the update
         # of fcmaes 2.1.0, True uses the z of samples repaired onto the bounds.
 
         Optimizer.__init__(self, max_evaluations, 'cma cpp')
-        self.popsize = popsize
+        self.popsize = 31 if popsize is None and not hansen_reference else popsize
         self.stop_fitness = stop_fitness
         self.stop_hist = stop_hist
         self.guess = guess
@@ -518,6 +529,7 @@ class Cma_cpp(Optimizer):
         self.normalize = normalize
         self.workers = workers
         self.repair_z = repair_z
+        self.hansen_reference = hansen_reference
 
     def minimize(self,
                  fun: Callable[[ArrayLike], float],
@@ -540,7 +552,8 @@ class Cma_cpp(Optimizer):
                 normalize = self.normalize,
                 delayed_update = self.delayed_update,
                 workers = self.workers,
-                repair_z = self.repair_z)
+                repair_z = self.repair_z,
+                hansen_reference=self.hansen_reference)
         return ret.x, ret.fun, ret.nfev
 
 class Cma_orig(Optimizer):

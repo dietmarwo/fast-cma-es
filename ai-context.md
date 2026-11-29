@@ -54,6 +54,14 @@ normally `scipy.optimize.OptimizeResult` objects with `x`, `fun`, `nfev`,
 `nit`, `status`, and `success` fields. Multi-objective and quality-diversity
 entry points return arrays or archives as documented by their modules.
 
+For a direct comparison with Hansen's reference implementation, pass
+`hansen_reference=True` to `cmaescpp.minimize` or use the same keyword
+in the ask/tell interface. The default selects active CMA-ES. Reference
+mode evaluates complete generations and uses timing-sensitive basis
+refreshes, so separate processes keep the CPU clock independent for
+parallel retries. The [IEA Task 37 example](examples/wind_farm/) demonstrates
+this with the Case 4 wake model.
+
 ## Required workflow for the AI
 
 Before selecting an algorithm, create a problem card containing these facts.

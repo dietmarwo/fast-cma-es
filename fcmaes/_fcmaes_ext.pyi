@@ -28,12 +28,12 @@ class Jso:
     def result(self): ...
 
 def optimize_acma(fun, batch_fun, guess, lower, upper, sigma, *, seed: int,
-                  runid: int = 0, max_evaluations: int = 100000,
+                  runid: int = 0, max_evaluations: int = ...,
                   stop_fitness: float = ..., stop_hist: float = -1.0,
-                  mu: int = 0, popsize: int = 31, accuracy: float = 1.0,
+                  mu: int = 0, popsize: int = ..., accuracy: float = 1.0,
                   normalize: bool = True, delayed_update: bool = True,
                   update_gap: int = -1, workers: int = 1,
-                  repair_z: bool = False): ...
+                  repair_z: bool = False, hansen_reference: bool = False): ...
 def optimize_bite(fun, guess, lower, upper, *, seed: int, runid: int = 0,
                   max_evaluations: int = 100000,
                   stop_fitness: float = ...,
@@ -83,12 +83,12 @@ class ACMA:
     popsize: int
     stop: int
     def __init__(self, guess, lower, upper, sigma, *,
-                 max_evaluations: int = 100000,
+                 max_evaluations: int = ...,
                  stop_fitness: float = ..., stop_hist: float = -1.0,
-                 mu: int = 0, popsize: int = 31, accuracy: float = 1.0,
+                 mu: int = 0, popsize: int = ..., accuracy: float = 1.0,
                  seed: int, runid: int = 0, normalize: bool = True,
                  delayed_update: bool = True, update_gap: int = -1,
-                 repair_z: bool = False): ...
+                 repair_z: bool = False, hansen_reference: bool = False): ...
     def ask(self): ...
     def tell(self, ys): ...
     def tell_x(self, ys, xs): ...

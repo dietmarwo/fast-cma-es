@@ -14,7 +14,8 @@ requires-python = ">=3.10"
 authors = [
   { name = "Dietmar Wolz", email = "drdietmarwolz@yahoo.de" },
 ]
-license = { text = "MIT" }
+license = "MIT AND Apache-2.0"
+license-files = ["LICENSE", "LICENSE-APACHE-CMAES", "NOTICE.cmaes"]
 keywords = ["optimization", "black-box", "gradient-free", "parallel", "CMA-ES", "multi-objective", "quality-diversity"]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
@@ -25,7 +26,6 @@ classifiers = [
   "Intended Audience :: Information Technology",
   "Intended Audience :: Manufacturing",
   "Intended Audience :: Science/Research",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Topic :: Office/Business :: Financial",

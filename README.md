@@ -53,6 +53,31 @@ See the [full README](https://github.com/dietmarwo/fast-cma-es/blob/master/READM
 for the requirements, the [changelog](https://github.com/dietmarwo/fast-cma-es/blob/master/CHANGELOG.md) for what changed, and
 [RELEASING.md](https://github.com/dietmarwo/fast-cma-es/blob/master/RELEASING.md) for the release process.
 
+## Hansen reference CMA-ES
+
+Pass `hansen_reference=True` to `fcmaes.cmaescpp.minimize`, `ACMA_C`,
+`fcmaes.cmaes.minimize`, or `Cmaes`. The option is also available on
+`Cma_cpp`, `Cma_python`, and the CMA-ES stages of the sequence helpers.
+The default is `False`, which uses active CMA-ES.
+
+The reference mode uses Hansen's positive covariance update and smooth
+box transform. With omitted limits, it selects
+`4 + floor(3 * ln(dimension))` offspring and an evaluation horizon of
+`900 * (dimension + 3)²`. An explicit evaluation cap is applied after
+initializing the strategy. Each update uses a whole population, so the
+one-shot API can exceed the cap by up to one population minus one
+evaluations. Use ask/tell with a batch-size check for a strict cap.
+
+In native C++ the trailing boolean is available on
+`acmaes::optimize_acma` and `acmaes::AcmaState` in
+`acmaesoptimizer.hpp`. Pass `acmaes::strategy_default` for the
+population or evaluation limit when you want the selected mode's default.
+Both Python APIs use the same native engine for the reference mode.
+`repair_z` applies to active CMA-ES.
+
+The [wind farm example](examples/wind_farm/) compares the modes on a
+public 81-turbine layout through Python or native C++.
+
 ## jSO and jSO→CMA-ES
 
 Use `fcmaes.jso` for the Python implementation or `fcmaes.jsocpp` for the
