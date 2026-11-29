@@ -16,21 +16,20 @@ namespace {
 
 constexpr double worst_score = std::numeric_limits<double>::max();
 
+// Report the first reason of the reference message, the order in which the
+// Rust port tests them. Codes follow active CMA-ES: 2 marks steps too small
+// to change the mean (TolX or NoEffect), 6 an ill-conditioned covariance.
 int stop_code(const char *reason) {
     if (reason == nullptr)
         return 0;
-    if (std::strstr(reason, "Fitness:"))
-        return 1;
-    if (std::strstr(reason, "TolX:"))
-        return 2;
-    if (std::strstr(reason, "TolUpX:"))
-        return 3;
-    if (std::strstr(reason, "TolFun:"))
-        return 4;
-    if (std::strstr(reason, "TolFunHist:"))
-        return 5;
-    if (std::strstr(reason, "ConditionNumber:") || std::strstr(reason, "NoEffect"))
-        return 6;
+    static const struct { const char *prefix; int code; } reasons[] = {
+        {"Fitness:", 1},         {"TolFun:", 4},  {"TolFunHist:", 5},
+        {"TolX:", 2},            {"TolUpX:", 3},  {"ConditionNumber:", 6},
+        {"NoEffect", 2},
+    };
+    for (const auto &r : reasons)
+        if (std::strncmp(reason, r.prefix, std::strlen(r.prefix)) == 0)
+            return r.code;
     return 0; // A call or iteration limit is normal completion.
 }
 
@@ -131,6 +130,11 @@ HansenReference::HansenReference(long runid, int dim, const double *init,
                     static_cast<long>(seed32), lambda, "non");
     if (mu > 0)
         state_.sp.mu = mu;
+    // The reference skips a due eigendecomposition while these take more than
+    // 20% of the process CPU time. That makes seeded runs depend on timing, so
+    // the basis is refreshed on the generation rule alone (fraction 1), as in
+    // the Rust port.
+    state_.sp.updateCmode.maxtime = 1.0;
     cmaes_init_final(&state_);
 
     // The horizon used to derive damping stays at the reference default.
@@ -139,7 +143,6 @@ HansenReference::HansenReference(long runid, int dim, const double *init,
         static_cast<double>(std::numeric_limits<int>::max() - lambda + 1));
     state_.sp.stStopFitness.flg = std::isfinite(stop_fitness);
     state_.sp.stStopFitness.val = stop_fitness;
-    state_.sp.stopTolX = 1e-12 * accuracy;
     state_.sp.stopTolFun = 1e-12 * accuracy;
     state_.sp.stopTolFunHist = stop_hist < 0 ? 1e-13 * accuracy : stop_hist;
     if (update_gap >= 0)
