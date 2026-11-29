@@ -83,6 +83,8 @@ endif()
 add_library(fcmaes_backend STATIC
   _fcmaescpp/archivede.cpp
   _fcmaescpp/acmaesoptimizer.cpp
+  _fcmaescpp/hansen_reference.cpp
+  _fcmaescpp/vendor/hansen/cmaes.cpp
   _fcmaescpp/biteoptimizer.cpp
   _fcmaescpp/crfmnes.cpp
   _fcmaescpp/daoptimizer.cpp
@@ -125,3 +127,16 @@ install(
   LIBRARY DESTINATION fcmaes
   RUNTIME DESTINATION fcmaes
 )
+
+option(FCMAES_BUILD_WIND_FARM_EXAMPLE "Build the native IEA Wind Task 37 example." OFF)
+if(FCMAES_BUILD_WIND_FARM_EXAMPLE)
+  add_executable(fcmaes_wind_farm
+    examples/wind_farm/main.cpp
+    examples/wind_farm/case4.cpp
+    examples/wind_farm/wake.cpp
+  )
+  target_link_libraries(fcmaes_wind_farm PRIVATE fcmaes_backend)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(fcmaes_wind_farm PRIVATE -ffp-contract=off)
+  endif()
+endif()

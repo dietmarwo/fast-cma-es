@@ -166,17 +166,18 @@ void bind_acma(nb::module_ &m) {
            long runid, int max_evaluations, double stop_fitness,
            double stop_hist, int mu, int popsize, double accuracy,
            bool normalize, bool delayed_update, int update_gap, int workers,
-           bool repair_z) {
+           bool repair_z, bool hansen_reference) {
             validate_bounds(guess, lower, upper, sigma);
 
             nb::callable objective_ref = fun;
             nb::object batch_ref = batch_fun;
             AcmaCallbackScope scope(objective_ref, batch_ref);
+            const auto batch = hansen_reference && batch_ref.is_none() ? nullptr : acma_batch_trampoline;
             auto result = without_gil([&]() {
                 return acmaes::optimize_acma(
                     runid,
                     acma_objective_trampoline,
-                    acma_batch_trampoline,
+                    batch,
                     static_cast<int>(guess.shape(0)),
                     static_cast<const double *>(guess.data()),
                     lower.size() == 0 ? nullptr : static_cast<const double *>(lower.data()),
@@ -193,7 +194,7 @@ void bind_acma(nb::module_ &m) {
                     delayed_update,
                     update_gap,
                     workers,
-                    repair_z
+                    repair_z, hansen_reference
                 );
             });
             return to_python_result(std::move(result));
@@ -206,17 +207,18 @@ void bind_acma(nb::module_ &m) {
         "sigma"_a.noconvert(),
         "seed"_a,
         "runid"_a = 0L,
-        "max_evaluations"_a = 100000,
+        "max_evaluations"_a = acmaes::strategy_default,
         "stop_fitness"_a = -std::numeric_limits<double>::infinity(),
         "stop_hist"_a = -1.0,
         "mu"_a = 0,
-        "popsize"_a = 31,
+        "popsize"_a = acmaes::strategy_default,
         "accuracy"_a = 1.0,
         "normalize"_a = true,
         "delayed_update"_a = true,
         "update_gap"_a = -1,
         "workers"_a = 1,
         "repair_z"_a = false,
+        "hansen_reference"_a = false,
         "Execute the native ACMA solver through nanobind."
     );
 
@@ -227,7 +229,7 @@ void bind_acma(nb::module_ &m) {
                F64Vector upper, F64Vector sigma, int max_evaluations,
                double stop_fitness, double stop_hist, int mu, int popsize,
                double accuracy, uint64_t seed, long runid, bool normalize,
-               bool delayed_update, int update_gap, bool repair_z) {
+               bool delayed_update, int update_gap, bool repair_z, bool hansen_reference) {
                 validate_bounds(guess, lower, upper, sigma);
                 new (self) acmaes::AcmaState(
                     runid,
@@ -246,25 +248,26 @@ void bind_acma(nb::module_ &m) {
                     normalize,
                     delayed_update,
                     update_gap,
-                    repair_z
+                    repair_z, hansen_reference
                 );
             },
             "guess"_a.noconvert(),
             "lower"_a.noconvert(),
             "upper"_a.noconvert(),
             "sigma"_a.noconvert(),
-            "max_evaluations"_a = 100000,
+            "max_evaluations"_a = acmaes::strategy_default,
             "stop_fitness"_a = -std::numeric_limits<double>::infinity(),
             "stop_hist"_a = -1.0,
             "mu"_a = 0,
-            "popsize"_a = 31,
+            "popsize"_a = acmaes::strategy_default,
             "accuracy"_a = 1.0,
             "seed"_a,
             "runid"_a = 0L,
             "normalize"_a = true,
             "delayed_update"_a = true,
             "update_gap"_a = -1,
-            "repair_z"_a = false
+            "repair_z"_a = false,
+            "hansen_reference"_a = false
         )
         .def("ask", [](acmaes::AcmaState &state) {
             return to_python_matrix(without_gil([&]() {

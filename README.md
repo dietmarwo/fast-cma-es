@@ -53,6 +53,43 @@ See the [full README](https://github.com/dietmarwo/fast-cma-es/blob/master/READM
 for the requirements, the [changelog](https://github.com/dietmarwo/fast-cma-es/blob/master/CHANGELOG.md) for what changed, and
 [RELEASING.md](https://github.com/dietmarwo/fast-cma-es/blob/master/RELEASING.md) for the release process.
 
+## Hansen reference CMA-ES
+
+Pass `hansen_reference=True` to `fcmaes.cmaescpp.minimize`, `ACMA_C`,
+`fcmaes.cmaes.minimize`, or `Cmaes`. The option is also available on
+`Cma_cpp`, `Cma_python`, and the CMA-ES stages of the sequence helpers.
+The default is `False`, which uses active CMA-ES.
+
+The reference mode uses Hansen's positive covariance update and smooth
+box transform. With omitted limits, it selects
+`4 + floor(3 * ln(dimension))` offspring and an evaluation horizon of
+`900 * (dimension + 3)²`. An explicit evaluation cap is applied after
+initializing the strategy. Each update uses a whole population, so the
+one-shot API can exceed the cap by up to one population minus one
+evaluations. Use ask/tell with a batch-size check for a strict cap.
+
+In native C++ the trailing boolean is available on
+`acmaes::optimize_acma` and `acmaes::AcmaState` in
+`acmaesoptimizer.hpp`. Pass `acmaes::strategy_default` for the
+population or evaluation limit when you want the selected mode's default.
+Both Python APIs use the same native engine for the reference mode.
+`repair_z` applies to active CMA-ES.
+
+The engine is Hansen's c-cmaes, vendored under Apache License 2.0 (see
+`NOTICE.cmaes`), with one setting changed: c-cmaes skips a due
+eigendecomposition while these take more than 20% of the CPU time, which made
+equal seeds diverge on cheap objectives. The basis is refreshed on the
+generation rule alone, so seeded runs repeat and equal the fcmaes-rust port for
+the same native seed. On cheap objectives in high dimension the
+eigendecompositions then dominate the run time; set `update_gap` (for example
+10 to 20 generations) to refresh less often. Stop codes follow active CMA-ES: 2 when steps no longer
+change the mean, 3 for a thousandfold step size, 4 and 5 for flat values,
+6 for the condition limit.
+
+The [wind farm example](examples/wind_farm/README.md) compares the modes on a
+public 81-turbine layout through Python or native C++; paired results are in
+the [Hansen reference benchmark](https://github.com/dietmarwo/fcmaes-rust/blob/main/benchmarks/hansen-reference/README.md).
+
 ## jSO and jSO→CMA-ES
 
 Use `fcmaes.jso` for the Python implementation or `fcmaes.jsocpp` for the

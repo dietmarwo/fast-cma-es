@@ -57,8 +57,8 @@ def minimize(fun: Objective,
              bounds: Optional[Bounds] = None,
              x0: Optional[ArrayLike] = None,
              input_sigma: SigmaArg = 0.3,
-             popsize: Optional[int] = 31,
-             max_evaluations: Optional[int] = 100000,
+             popsize: Optional[int] = None,
+             max_evaluations: Optional[int] = None,
              accuracy: Optional[float] = 1.0,
              stop_fitness: Optional[float] = -np.inf,
              stop_hist: Optional[float] = -1,
@@ -69,8 +69,13 @@ def minimize(fun: Objective,
              delayed_update: Optional[bool] = True,
              update_gap: Optional[int] = None,
              repair_z: bool = False,
-             vectorized: bool = False) -> OptimizeResult:
+             vectorized: bool = False,
+             hansen_reference: bool = False) -> OptimizeResult:
     """Minimize a scalar objective with the native ACMA implementation.
+
+    With ``hansen_reference=True`` use Hansen's reference strategy, smooth
+    bounds, and complete generational updates. Omitted population and
+    evaluation limits use the reference defaults. The default is active CMA-ES.
 
     With vectorized=True the callback accepts a two-dimensional candidate
     batch and returns one cost per row. Use workers=1 for this mode.
@@ -88,8 +93,8 @@ def minimize(fun: Objective,
 
     lower, upper, guess = _check_bounds(bounds, x0, rg)
     dim = guess.size
-    popsize = 31 if popsize is None else popsize
-    max_evaluations = 100000 if max_evaluations is None else max_evaluations
+    popsize = (0 if hansen_reference else 31) if popsize is None else popsize
+    max_evaluations = (0 if hansen_reference else 100000) if max_evaluations is None else max_evaluations
     accuracy = 1.0 if accuracy is None else accuracy
     stop_fitness = -np.inf if stop_fitness is None else stop_fitness
     stop_hist = -1 if stop_hist is None else stop_hist
@@ -99,7 +104,7 @@ def minimize(fun: Objective,
     update_gap = -1 if update_gap is None else update_gap
     runid = 0 if runid is None else runid
     rg = Generator(PCG64DXSM()) if rg is None else rg
-    mu = int(popsize / 2)
+    mu = 0 if hansen_reference else int(popsize / 2)
 
     if vectorized and workers > 1:
         raise ValueError("vectorized CMA-ES expects workers=1")
@@ -127,6 +132,7 @@ def minimize(fun: Objective,
             update_gap=update_gap,
             workers=workers,
             repair_z=bool(repair_z),
+            hansen_reference=bool(hansen_reference),
         )
         return _result_from_native(result)
     except Exception:
@@ -144,7 +150,9 @@ def minimize(fun: Objective,
 
 
 class ACMA_C:
-    """Ask/tell interface of the native ACMA implementation.
+    """Ask/tell interface of the native CMA-ES implementation.
+
+    ``hansen_reference=True`` selects the same strategy as in ``minimize``.
 
     ``repair_z`` (default ``False``): with ``False`` a sample of ``ask()``
     that the bound repair moved onto the bounds enters the update of
@@ -158,8 +166,8 @@ class ACMA_C:
                  bounds: Optional[Bounds] = None,
                  x0: Optional[ArrayLike] = None,
                  input_sigma: SigmaArg = 0.3,
-                 popsize: Optional[int] = 31,
-                 max_evaluations: Optional[int] = 100000,
+                 popsize: Optional[int] = None,
+                 max_evaluations: Optional[int] = None,
                  accuracy: Optional[float] = 1.0,
                  stop_fitness: Optional[float] = -np.inf,
                  stop_hist: Optional[float] = -1,
@@ -168,10 +176,11 @@ class ACMA_C:
                  normalize: Optional[bool] = True,
                  delayed_update: Optional[bool] = True,
                  update_gap: Optional[int] = None,
-                 repair_z: bool = False) -> None:
+                 repair_z: bool = False,
+                 hansen_reference: bool = False) -> None:
         lower, upper, guess = _get_bounds(dim, bounds, x0, rg)
-        popsize = 31 if popsize is None else popsize
-        max_evaluations = 100000 if max_evaluations is None else max_evaluations
+        popsize = (0 if hansen_reference else 31) if popsize is None else popsize
+        max_evaluations = (0 if hansen_reference else 100000) if max_evaluations is None else max_evaluations
         accuracy = 1.0 if accuracy is None else accuracy
         stop_fitness = -np.inf if stop_fitness is None else stop_fitness
         stop_hist = -1 if stop_hist is None else stop_hist
@@ -180,7 +189,7 @@ class ACMA_C:
         update_gap = -1 if update_gap is None else update_gap
         runid = 0 if runid is None else runid
         rg = Generator(PCG64DXSM()) if rg is None else rg
-        mu = int(popsize / 2)
+        mu = 0 if hansen_reference else int(popsize / 2)
 
         self._native = _ACMA(
             np.ascontiguousarray(guess, dtype=np.float64),
@@ -199,6 +208,7 @@ class ACMA_C:
             delayed_update=delayed_update,
             update_gap=update_gap,
             repair_z=bool(repair_z),
+            hansen_reference=bool(hansen_reference),
         )
         self.popsize = self._native.popsize
         self.dim = self._native.dim

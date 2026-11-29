@@ -26,6 +26,7 @@
 #include <stdint.h>
 #include <ctime>
 #include "acmaesoptimizer.hpp"
+#include "hansen_reference.hpp"
 #include "evaluator.h"
 
 using namespace std;
@@ -688,7 +689,18 @@ public:
             const double *upper, const double *sigma, int max_evals,
             double stop_fitness, double stop_tol_hist_fun, int mu, int popsize,
             double accuracy, long seed, bool normalize,
-            bool /*use_delayed_update*/, int update_gap, bool repair_z) {
+            bool /*use_delayed_update*/, int update_gap, bool repair_z,
+            bool hansen_reference) {
+        if (popsize == strategy_default)
+            popsize = hansen_reference ? 0 : 31;
+        if (max_evals == strategy_default)
+            max_evals = hansen_reference ? 0 : 100000;
+        if (hansen_reference) {
+            reference = std::make_unique<HansenReference>(runid, dim, init, lower, upper,
+                sigma, max_evals, stop_fitness, stop_tol_hist_fun, mu, popsize,
+                accuracy, seed, normalize, update_gap);
+            return;
+        }
         initialize_problem(dim, init, lower, upper, sigma, normalize, guess,
                            lower_limit, upper_limit, input_sigma);
         fitfun = std::make_unique<Fitness>(
@@ -705,18 +717,24 @@ public:
     }
 
     mat ask() {
+        if (reference)
+            return reference->ask();
         asked_x = opt->ask_all();
         population_decoded = decode_population(*fitfun, asked_x);
         return population_decoded;
     }
 
     int tell(const vec &ys) {
+        if (reference)
+            return reference->tell(ys);
         opt->tell_all_asked(ys, asked_x);
         evaluations += static_cast<int>(ys.size());
         return opt->getStop();
     }
 
     int tell_x(const vec &ys, const mat &xs) {
+        if (reference)
+            return reference->tell_x(ys, xs);
         asked_x = encode_population(*fitfun, xs);
         population_decoded = xs;
         opt->tell_all(ys, asked_x);
@@ -725,25 +743,27 @@ public:
     }
 
     mat population() const {
-        return population_decoded;
+        return reference ? reference->population() : population_decoded;
     }
 
     AcmaResult result() const {
+        if (reference)
+            return reference->result();
         AcmaResult current = make_result(*opt, *fitfun);
         current.evaluations = evaluations;
         return current;
     }
 
     int dim() const {
-        return opt->getDim();
+        return reference ? reference->dim() : opt->getDim();
     }
 
     int popsize() const {
-        return opt->getPopsize();
+        return reference ? reference->popsize() : opt->getPopsize();
     }
 
     int stop() const {
-        return opt->getStop();
+        return reference ? reference->stop() : opt->getStop();
     }
 
 private:
@@ -753,6 +773,7 @@ private:
     vec input_sigma;
     std::unique_ptr<Fitness> fitfun;
     std::unique_ptr<AcmaesOptimizer> opt;
+    std::unique_ptr<HansenReference> reference;
     mat asked_x;
     mat population_decoded;
     int evaluations = 0;
@@ -764,7 +785,15 @@ AcmaResult optimize_acma(
         const double *sigma, int max_evals, double stop_fitness,
         double stop_tol_hist_fun, int mu, int popsize, double accuracy,
         long seed, bool normalize, bool use_delayed_update, int update_gap,
-        int workers, bool repair_z) {
+        int workers, bool repair_z, bool hansen_reference) {
+    if (popsize == strategy_default)
+        popsize = hansen_reference ? 0 : 31;
+    if (max_evals == strategy_default)
+        max_evals = hansen_reference ? 0 : 100000;
+    if (hansen_reference)
+        return optimize_hansen_reference(runid, func, func_par, dim, init, lower, upper,
+            sigma, max_evals, stop_fitness, stop_tol_hist_fun, mu, popsize,
+            accuracy, seed, normalize, update_gap, workers);
     vec guess, lower_limit, upper_limit, input_sigma;
     initialize_problem(dim, init, lower, upper, sigma, normalize, guess,
                        lower_limit, upper_limit, input_sigma);
@@ -797,11 +826,11 @@ AcmaState::AcmaState(
         const double *upper, const double *sigma, int max_evals,
         double stop_fitness, double stop_tol_hist_fun, int mu, int popsize,
         double accuracy, long seed, bool normalize, bool use_delayed_update,
-        int update_gap, bool repair_z)
+        int update_gap, bool repair_z, bool hansen_reference)
         : impl_(std::make_unique<Impl>(runid, dim, init, lower, upper, sigma,
                   max_evals, stop_fitness, stop_tol_hist_fun, mu, popsize,
                   accuracy, seed, normalize, use_delayed_update, update_gap,
-                  repair_z)) {
+                  repair_z, hansen_reference)) {
 }
 
 AcmaState::~AcmaState() = default;

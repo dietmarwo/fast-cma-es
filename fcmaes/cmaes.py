@@ -19,7 +19,7 @@ import multiprocessing as mp
 from scipy import linalg
 from scipy.optimize import OptimizeResult, Bounds
 from numpy.random import PCG64DXSM, Generator
-from fcmaes.evaluator import Evaluator, serial, _check_bounds, _fitness, is_debug_active
+from fcmaes.evaluator import Evaluator, parallel, serial, _check_bounds, _fitness, is_debug_active
 
 from loguru import logger
 from typing import Any, Callable, Optional, Tuple, Union
@@ -36,9 +36,9 @@ def minimize(fun: Objective,
              bounds: Optional[Bounds] = None, 
              x0: Optional[ArrayLike] = None,
              input_sigma: SigmaArg = 0.3,
-             popsize: Optional[int] = 31,
-             max_evaluations: Optional[int]  = 100000,
-             max_iterations: Optional[int]  = 100000,
+             popsize: Optional[int] = None,
+             max_evaluations: Optional[int] = None,
+             max_iterations: Optional[int] = None,
              workers: Optional[int]  = 1,
              accuracy: Optional[float] = 1.0,
              stop_fitness: Optional[float] = -np.inf,
@@ -48,7 +48,8 @@ def minimize(fun: Objective,
              normalize: Optional[bool] = True,
              update_gap: Optional[int] = None,
              serial_fun: bool = True,
-             repair_z: bool = False) -> OptimizeResult:
+             repair_z: bool = False,
+             hansen_reference: bool = False) -> OptimizeResult:
     """Minimization of a scalar function of one or more variables using CMA-ES.
      
     Parameters
@@ -93,6 +94,8 @@ def minimize(fun: Objective,
         number of iterations without distribution update
     serial_fun : boolean, optional
         if true and workers <= 1, ``fun`` is wrapped to be called serially.
+    hansen_reference : boolean, optional
+        Use the shared native Hansen reference engine. The default is False.
     repair_z : boolean, optional
         Default ``False``. Accepted for a signature uniform with
         ``cmaescpp.minimize``; it does
@@ -111,6 +114,15 @@ def minimize(fun: Objective,
         ``nit`` the number of CMA-ES iterations, ``status`` the stopping critera and
         ``success`` a Boolean flag indicating if the optimizer exited successfully. """
   
+    if hansen_reference and max_iterations is None and is_terminate is None:
+        from fcmaes import cmaescpp
+        return cmaescpp.minimize(
+            fun, bounds, x0, input_sigma, popsize, max_evaluations,
+            accuracy=accuracy, stop_fitness=stop_fitness, rg=rg, runid=runid,
+            workers=workers, normalize=normalize, update_gap=update_gap,
+            vectorized=not serial_fun and (workers is None or workers <= 1),
+            hansen_reference=True,
+        )
     if serial_fun and (workers is None or workers <= 1):
         fun = serial(fun)        
     cmaes = Cmaes(bounds, x0, 
@@ -118,7 +130,7 @@ def minimize(fun: Objective,
                       max_evaluations, max_iterations, 
                       accuracy, stop_fitness, 
                       is_terminate, rg, np.random.randn, runid, normalize, 
-                      update_gap, fun, repair_z=repair_z)
+                      update_gap, fun, repair_z=repair_z, hansen_reference=hansen_reference)
     if workers and workers > 1:
         x, val, evals, iterations, stop = cmaes.do_optimize_delayed_update(fun, workers=workers)
     else:      
@@ -137,14 +149,18 @@ class Cmaes(object):
     try it when runs stop early far from the optimum, when the optimum lies
     on or outside the bounds, or when samples keep being clipped.
     ``tell(ys, xs)`` and ``tell_one`` derive ``z`` from the supplied points
-    either way."""
+    either way.
+
+    ``hansen_reference=True`` selects the shared native reference engine.
+    This strategy completes whole generations, including with parallel evaluation.
+    """
     
     def __init__(self, bounds: Optional[Bounds] = None,
                         x0: Optional[ArrayLike] = None,
                         input_sigma: SigmaArg = 0.3,
-                        popsize: Optional[int] = 31,
-                        max_evaluations: Optional[int] = 100000,
-                        max_iterations: Optional[int] = 100000,
+                        popsize: Optional[int] = None,
+                        max_evaluations: Optional[int] = None,
+                        max_iterations: Optional[int] = None,
                         accuracy: Optional[int] = 1.0,
                         stop_fitness: Optional[float] = -np.inf,
                         is_terminate: Optional[TerminateFn] = None,
@@ -154,9 +170,43 @@ class Cmaes(object):
                         normalize: Optional[bool] = True,
                         update_gap: Optional[int] = None,
                         fun: Optional[BatchObjective] = None,
-                        repair_z: bool = False
+                        repair_z: bool = False,
+                        hansen_reference: bool = False
                         ) -> None:
                         
+        self._reference = None
+        if hansen_reference:
+            from fcmaes.cmaescpp import ACMA_C
+
+            if rg is None:
+                rg = Generator(PCG64DXSM())
+            _, _, guess = _check_bounds(bounds, x0, rg)
+            self.dim = guess.size
+            self._reference = ACMA_C(
+                self.dim, bounds=bounds, x0=guess, input_sigma=input_sigma,
+                popsize=popsize, max_evaluations=max_evaluations, accuracy=accuracy,
+                stop_fitness=stop_fitness, rg=rg, runid=runid, normalize=normalize,
+                update_gap=update_gap, hansen_reference=True,
+            )
+            self.popsize = self._reference.popsize
+            horizon = 900 * (self.dim + 3) ** 2
+            self.max_evaluations = max_evaluations or horizon
+            self.max_iterations = max_iterations if max_iterations is not None else math.ceil(horizon / self.popsize)
+            self.runid = runid
+            self.is_terminate = is_terminate
+            self._reference_fun = fun
+            self._single_samples = None
+            self._n_asked = 0
+            self._single_scores = []
+            self._single_points = []
+            self.iterations = 0
+            self.stop = 0
+            self.best_x = None
+            self.best_value = sys.float_info.max
+            return
+        popsize = 31 if popsize is None else popsize
+        max_evaluations = 100000 if max_evaluations is None else max_evaluations
+        max_iterations = 100000 if max_iterations is None else max_iterations
     # runid used in is_terminate callback to identify a specific run at different iteration
         self.runid = runid
     # REPAIR-Z: option repair_z (default False, the update of 2.1.0). True
@@ -272,7 +322,7 @@ class Cmaes(object):
     # Number of iterations already performed.
         self.iterations = 0
     # Size of history queue of best values.
-        self.historySize = 10 + int(3. * 10. * self.dim / popsize)    
+        self.historySize = 10 + int(3. * 10. * self.dim / self.popsize)
         
         self.iterations = 0
         self.last_update = 0
@@ -293,6 +343,12 @@ class Cmaes(object):
         -------
         xs : popsize sized list of dim sized argument lists."""
 
+        if self._reference is not None:
+            self._single_samples = None
+            self._n_asked = 0
+            self._single_scores.clear()
+            self._single_points.clear()
+            return self._reference.ask()
         self.newArgs()
         return np.array([self.fitfun.decode(x) for x in self.arx])
  
@@ -312,6 +368,19 @@ class Cmaes(object):
         -------
         stop : int termination criteria, if != 0 loop should stop."""
 
+        if self._reference is not None:
+            self.stop = self._reference.tell(ys, xs)
+            result = self._reference.result()
+            self.iterations, self.best_x, self.best_value = result.nit, result.x, result.fun
+            if self.stop == 0 and self.is_terminate is not None and self.is_terminate(
+                self.runid, self.iterations, self.best_value
+            ):
+                self.stop = 7
+            self._single_samples = None
+            self._n_asked = 0
+            self._single_scores.clear()
+            self._single_points.clear()
+            return self.stop
         if xs is None:
             if self.arz is None:
                 raise ValueError('either call ask before or define xs')
@@ -336,9 +405,15 @@ class Cmaes(object):
         return self.stop
     
     def population(self) -> np.ndarray:
+        if self._reference is not None:
+            return self._reference.population()
         return self.fitfun.decode(self.arx)
 
     def result(self) -> OptimizeResult:
+        if self._reference is not None:
+            result = self._reference.result()
+            result.status = self.stop
+            return result
         return OptimizeResult(x=self.best_x, fun=self.best_value, 
                               nfev=self.fitfun.evaluation_counter, 
                               nit=self.iterations, status=self.stop, success=True)
@@ -349,6 +424,14 @@ class Cmaes(object):
         Returns
         -------
         x : dim sized argument ."""
+        if self._reference is not None:
+            if self._single_samples is None:
+                self._single_samples = self._reference.ask()
+            if self._n_asked == self.popsize:
+                raise ValueError("tell the current Hansen reference generation before asking again")
+            point = self._single_samples[self._n_asked].copy()
+            self._n_asked += 1
+            return point
         arz = self.randn(self.dim) 
         delta = (self.BD @ arz.transpose()) * self.sigma
         arx = self.fitfun.closestFeasible(self.xmean + delta.transpose())  
@@ -368,6 +451,12 @@ class Cmaes(object):
         -------
         stop : int termination criteria, if != 0 loop should stop."""
 
+        if self._reference is not None:
+            self._single_scores.append(y)
+            self._single_points.append(np.asarray(x).copy())
+            if len(self._single_scores) == self.popsize:
+                return self.tell(self._single_scores, self._single_points)
+            return self.stop
         if self.fitness is None or not type(self.fitness) is list:
             self.arx = []
             self.fitness = []
@@ -429,6 +518,12 @@ class Cmaes(object):
                                    fun: Objective,
                                    max_evals: Optional[int] = None,
                                    workers: int = mp.cpu_count()) -> NativeResult:
+        if self._reference is not None:
+            batch = parallel(fun, workers)
+            try:
+                return self._run_reference(batch, self.max_evaluations if max_evals is None else max_evals)
+            finally:
+                batch.stop()
         if not max_evals is None: 
             self.max_evaluations =  max_evals
         evaluator = Evaluator(fun)
@@ -457,7 +552,17 @@ class Cmaes(object):
         evaluator.stop()
         return self.best_x, self.best_value, evals, self.iterations, self.stop 
          
+    def _run_reference(self, batch_fun: BatchObjective, max_evals: int) -> NativeResult:
+        result = self.result()
+        while self.stop == 0 and result.nfev < max_evals and self.iterations < self.max_iterations:
+            xs = self.ask()
+            self.tell(batch_fun(xs))
+            result = self.result()
+        return result.x, result.fun, result.nfev, result.nit, result.status
+
     def doOptimize(self) -> NativeResult:
+        if self._reference is not None:
+            return self._run_reference(self._reference_fun, self.max_evaluations)
         # -------------------- Generation Loop --------------------------------
         while True:
             if self.iterations > self.max_iterations:

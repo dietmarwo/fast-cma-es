@@ -1,0 +1,11 @@
+The optional Hansen reference CMA-ES engine in _fcmaescpp/vendor/hansen
+is based on Nikolaus Hansen's ANSI C CMA-ES at revision
+4450d3deccf2aacb6aa955d8216cfc4461699c60.
+https://github.com/CMA-ES/c-cmaes/tree/4450d3deccf2aacb6aa955d8216cfc4461699c60
+Copyright 1996, 2003, 2007, 2013, 2014 Nikolaus Hansen.
+The reference symmetric eigensolver is based on the public-domain JAMA routines.
+
+The vendored engine is distributed under Apache License 2.0
+(LICENSE-APACHE-CMAES). It is compiled as C++ with embedding changes for
+thread-local termination messages, exceptions and suppression of log files.
+The rest of fast-cma-es uses its existing MIT license.

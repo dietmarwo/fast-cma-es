@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <limits>
 
 namespace acmaes {
 
@@ -11,6 +12,8 @@ using vec = Eigen::Matrix<double, Eigen::Dynamic, 1>;
 using mat = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic>;
 using callback_type = bool (*)(int, const double *, double *);
 using callback_parallel = void (*)(int, int, double *, double *);
+// Resolve omitted population and evaluation limits according to the strategy.
+inline constexpr int strategy_default = std::numeric_limits<int>::min();
 
 struct AcmaResult {
     vec x;
@@ -26,7 +29,7 @@ AcmaResult optimize_acma(
     const double *sigma, int max_evals, double stop_fitness,
     double stop_tol_hist_fun, int mu, int popsize, double accuracy, long seed,
     bool normalize, bool use_delayed_update, int update_gap, int workers,
-    bool repair_z = false
+    bool repair_z = false, bool hansen_reference = false
 );
 
 class AcmaState {
@@ -36,7 +39,7 @@ public:
         const double *upper, const double *sigma, int max_evals,
         double stop_fitness, double stop_tol_hist_fun, int mu, int popsize,
         double accuracy, long seed, bool normalize, bool use_delayed_update,
-        int update_gap, bool repair_z = false
+        int update_gap, bool repair_z = false, bool hansen_reference = false
     );
     ~AcmaState();
 
