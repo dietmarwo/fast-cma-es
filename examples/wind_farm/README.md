@@ -59,3 +59,14 @@ scorer is a numerical implementation of the published Gaussian wake and
 turbine power models. Input file names and SHA-256 values are recorded in
 [`data/input-sha256.json`](data/input-sha256.json).
 [Public supplement at revision 41d7290](https://github.com/jaredthomas68/thomas2022-8-opt-algs-wflop/tree/41d7290b8cc9bf3d90b25d844312f4790037806d)
+
+The input files credit the lease geometry to Sebastian Sanchez and Erik
+Quaeghebeur (adapted from Borssele III and IV, modified by N. F. Baker for
+case study 4) and define the wind resource and turbine in the IEA Wind
+Task 37 plant ontology. The supplement has no license file; its Zenodo
+archive ([10.5281/zenodo.7125349](https://doi.org/10.5281/zenodo.7125349))
+is marked "Other (Open)" without further terms. The article
+([10.5194/wes-8-865-2023](https://doi.org/10.5194/wes-8-865-2023)) is
+published under CC BY 4.0. Cite it when you report results on this case.
+With the published Python model of the supplement, the starting layout
+scores 2,851.095027 GWh/year, as in this evaluator.

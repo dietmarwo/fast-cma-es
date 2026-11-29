@@ -7,11 +7,40 @@ publishes that version to PyPI.
 
 ## [Unreleased]
 
-- Add the optional `hansen_reference=False` CMA-ES flag to the Python
-  and native C++ APIs, including ask/tell and optimizer sequences. The
-  reference strategy uses positive covariance updates, a smooth box map,
-  and the reference population and initialization horizon.
-- Add the public IEA Wind Task 37 Case 4 layout example for Python and C++.
+### Added
+
+- `hansen_reference` (default `False`) selects Nikolaus Hansen's c-cmaes
+  (revision `4450d3d`, vendored under Apache License 2.0, see `NOTICE.cmaes`)
+  instead of active CMA-ES in `cmaescpp.minimize`, `ACMA_C`,
+  `cmaes.minimize`, `cmaes.Cmaes`, `Cma_cpp`, `Cma_python`, the CMA-ES stages
+  of the sequence helpers, and the native `acmaes::optimize_acma` and
+  `acmaes::AcmaState` (trailing argument). The Python entry points run the
+  native engine. Omitted, the population is `4 + floor(3 ln dim)` and the
+  damping horizon `900 (dim + 3)^2` evaluations; an explicit
+  `max_evaluations` caps the run without changing the damping. The basis is
+  refreshed on the generation rule only: c-cmaes also skips a due refresh
+  while its eigendecompositions exceed 20% of the CPU time, which made equal
+  seeds diverge on cheap objectives. Seeded runs repeat and equal the
+  fcmaes-rust port for the same native seed. Stop codes follow active CMA-ES
+  (2 for NoEffect, 6 for the condition limit); the reference's TolX test is
+  off, as in its defaults.
+- The IEA Wind Task 37 Case 4 layout example (`examples/wind_farm`) for
+  Python and native C++ (`FCMAES_BUILD_WIND_FARM_EXAMPLE=ON`).
+- A native ASan/UBSan test of the reference engine; the native test job
+  installs Eigen for it.
+
+### Changed
+
+- Defaults become `None`: `popsize` in `cmaescpp.minimize`, `ACMA_C`,
+  `cmaes.minimize`, `cmaes.Cmaes`, `Cma_cpp`, `Cma_python`, `de_cma`,
+  `jso_cma`, `de_cma_py`, `da_cma`, `bite_cma` and `cma_bite`;
+  `max_evaluations` in the first four; `max_iterations` in `cmaes.minimize`
+  and `cmaes.Cmaes`. For active CMA-ES `None` keeps 31 (32 in `cma_bite`),
+  100,000 and 100,000, so results are unchanged; with `hansen_reference=True`
+  it selects the reference defaults. The native bindings use
+  `acmaes::strategy_default` for the same purpose.
+- The package declares `MIT AND Apache-2.0` and ships `LICENSE-APACHE-CMAES`
+  and `NOTICE.cmaes`.
 
 ## [2.3.0] - 2026-11-27
 
