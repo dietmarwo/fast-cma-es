@@ -33,7 +33,7 @@ python -c "import fcmaes"
 ```
 
 The published package requires Python 3.10 or newer. Release wheels target
-CPython 3.10 through 3.13 on Linux x86-64, Windows AMD64, and current Intel and
+CPython 3.10 through 3.14 on Linux x86-64, Windows AMD64, and current Intel and
 Apple Silicon macOS runners. Installing a matching wheel needs no compiler.
 A source build needs a C++17 compiler, CMake, nanobind, and Eigen 3.4; the
 CMake option `FCMAES_FETCH_EIGEN=ON` downloads Eigen instead. Repository

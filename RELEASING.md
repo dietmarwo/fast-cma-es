@@ -1,7 +1,7 @@
 # Publishing fcmaes
 
 The repository produces one PyPI project, `fcmaes`: wheels for CPython 3.10
-to 3.13 on Linux x86_64 (manylinux_2_28), Windows AMD64 and macOS (Intel and
+to 3.14 on Linux x86_64 (manylinux_2_28), Windows AMD64 and macOS (Intel and
 Apple Silicon), built by cibuildwheel, and the source distribution.
 
 The version is `[project].version` in `pyproject.toml`

@@ -28,6 +28,10 @@ publishes that version to PyPI.
   Python and native C++ (`FCMAES_BUILD_WIND_FARM_EXAMPLE=ON`).
 - A native ASan/UBSan test of the reference engine; the native test job
   installs Eigen for it.
+- Binary wheels for CPython 3.14 on all four platforms. Until now `pip` on
+  Python 3.14 had to build the source distribution, which needs a C++17
+  compiler and Eigen, and with `--only-binary` it installed the last
+  pure-Python release, 1.6.12.
 
 ### Changed
 
