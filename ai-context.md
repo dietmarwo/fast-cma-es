@@ -4,7 +4,7 @@ Last reviewed 2026-10-20 against `master` at `a028f25`. Release 2.1.0
 contains the MODE fixes of #31 and the exact 2-D Pareto archive of #32;
 2.0.3 and earlier predate both. Release 2.2.0 adds jSO (`fcmaes.jso`,
 `fcmaes.jsocpp`, `optimizer.jso_cma`) and the CMA-ES option `repair_z`, and
-fixes PGPE results and seeded reproducibility of the C++ optimizers. Release 2.3.0 fixes the CMA-ES history stop, budgets and reported bests of the worker paths and the MAP-Elites CMA-ES emitter, speeds up MODE, and adds `fcmaes.rankindex`, `fcmaes.archivede`, `vectorized`, `strict_budget` and seeded QD runs. In another checkout, check `pyproject.toml`, the module
+fixes PGPE results and seeded reproducibility of the C++ optimizers. Release 2.3.0 fixes the CMA-ES history stop, budgets and reported bests of the worker paths and the MAP-Elites CMA-ES emitter, speeds up MODE, and adds `fcmaes.rankindex`, `fcmaes.archivede`, `vectorized`, `strict_budget` and seeded QD runs. Release 2.4.0 adds `hansen_reference` (Hansen's reference CMA-ES), wheels for CPython 3.14 and the wind farm example. In another checkout, check `pyproject.toml`, the module
 signatures, and `tests` before relying on a claim.
 
 This file is operational context for an AI that must design and implement an
@@ -43,7 +43,8 @@ corrected MODE need fcmaes 2.1.0 or later (`pip install "fcmaes>=2.1"`);
 jSO, `repair_z` and the PGPE fixes need 2.2.0 or later
 (`pip install "fcmaes>=2.2"`); the options and fixes of the optimizer
 campaign, `rankindex` and `archivede` need 2.3.0 or later
-(`pip install "fcmaes>=2.3"`).
+(`pip install "fcmaes>=2.3"`); `hansen_reference` and the wheels for
+CPython 3.14 need 2.4.0 or later (`pip install "fcmaes>=2.4"`).
 Changes after the latest release need a source build of `master`:
 `python -m pip install git+https://github.com/dietmarwo/fast-cma-es`, adding
 `--config-settings=cmake.define.FCMAES_FETCH_EIGEN=ON` without a local Eigen.
@@ -151,7 +152,7 @@ implementations; the algorithms are the same.
      `pareto.ParetoArchive2D` to keep the exact front over all evaluations.
    - For bounded continuous decisions without constraints, when the front of
      all evaluations matters more than a final population, try
-     `archivede.minimize` (unreleased; see "Archive-gated DE and N-D
+     `archivede.minimize` (see "Archive-gated DE and N-D
      archive"). Record any optimizer's evaluations in
      `pareto.ParetoArchiveND` for three or more objectives.
 4. For one scalar objective:
@@ -243,7 +244,7 @@ The objective callback boundary is important:
 | PGPE (`pgpecpp`) | Very high-dimensional mirrored sampling, noisy objectives, policy search | Diagonal distribution does not learn a full covariance matrix | Even population 32; ranking enabled for one-shot `minimize` |
 | Dual Annealing (`dacpp`) | Low/moderate-dimensional global exploration with optional refinement | No population ask/tell interface | Keep local search for deterministic smooth-enough objectives |
 | BiteOpt (`bitecpp`) | Hard bounded black boxes, nonsmoothness, multimodality, little tuning | Constraints need penalties or repair; batched ask/tell changes feedback timing | Automatic population and `M=1` first |
-| Archive-gated DE (`archivede`, unreleased) | Unconstrained bounded multi-objective search that returns the exact front of all evaluations | No constraints, fixed `F=0.5` and `CR=0.3`, no integer handling | Population 100; compare against MODE on the same budget |
+| Archive-gated DE (`archivede`) | Unconstrained bounded multi-objective search that returns the exact front of all evaluations | No constraints, fixed `F=0.5` and `CR=0.3`, no integer handling | Population 100; compare against MODE on the same budget |
 | MODE (`modecpp`) | Constrained multi-objective Pareto search | Objective rows and constraint conventions must be exact | Population 64–200 first, NSGA-II update (DE update for `ints`), evaluate complete populations |
 | Weighted MO retry (`moretry`) | Independent scalarizations with any scalar optimizer | Sensitive to objective scaling and weight ranges | Tens or hundreds of retries; normalize objectives |
 | CVT MAP-Elites (`mapelites`) | Quality-diversity over meaningful descriptors | Requires fixed descriptor bounds and enough evaluations for coverage | Pilot with hundreds of niches before increasing capacity |
@@ -897,9 +898,8 @@ Before declaring success:
   objectives in Rust. It adds CMA-ES IPOP/BIPOP restarts, CMA-MAE emitters, an
   experimental source-only GP surrogate for expensive simulations, and
   job-API workers. CR-FM-NES, PGPE, MODE, CVT MAP-Elites with a CMA-ES
-  emitter, the CMA-ME-style `diversifier`, `ParetoArchive2D`, and the
-  unreleased `archivede`, `ParetoArchiveND`, rank indexes and `igd` exist
-  here.
+  emitter, the CMA-ME-style `diversifier`, `ParetoArchive2D`, `archivede`,
+  `ParetoArchiveND`, rank indexes and `igd` exist here.
 - [optimization-jobs](https://github.com/dietmarwo/optimization-jobs) holds
   the shared job API, the `optimization-run` runner, and the `optimization-mcp`
   MCP server through which agents run durable jobs on fcmaes-rust,
