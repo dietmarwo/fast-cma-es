@@ -96,9 +96,26 @@ https://github.com/dietmarwo/fast-cma-es/blob/master/examples/prophet_opt.py[pro
 - How to identify the parameters to optimize using the AI.  
 - How the parameter optimization process can be automated efficiently utilizing trading simulations executed in parallel.
 
-== Changes in version 2.3.0:
+== Changes in version 2.4.0:
 
 The full list, with earlier versions, is in https://github.com/dietmarwo/fast-cma-es/blob/master/CHANGELOG.md[CHANGELOG.md].
+
+- New CMA-ES option `hansen_reference` (default `False`): `True` runs Nikolaus
+Hansen's reference implementation c-cmaes instead of active CMA-ES, in
+`cmaescpp.minimize`, `cmaes.minimize`, their ask/tell classes, the `Cma_cpp`
+and `Cma_python` optimizers and the CMA-ES stages of the sequences. Seeded runs repeat and equal the fcmaes-rust port for
+the same native seed.
+- `popsize`, `max_evaluations` and `max_iterations` of the CMA-ES entry points
+default to `None`. Active CMA-ES keeps its former values, so results are
+unchanged; the reference mode uses the reference defaults.
+- Binary wheels for CPython 3.14 on Linux, Windows and macOS.
+- New example: the IEA Wind Task 37 Case 4 wind farm layout, in Python and
+native C++ (`examples/wind_farm`).
+- The package declares `MIT AND Apache-2.0`: the vendored c-cmaes is under the
+Apache License 2.0.
+
+== Changes in version 2.3.0:
+
 The measurements behind this list are in the reviews of the two optimizer campaigns, https://github.com/dietmarwo/fast-cma-es/blob/master/docs/performance-120/REVIEW.md[first] and https://github.com/dietmarwo/fast-cma-es/blob/master/docs/performance-200/REVIEW.md[second].
 
 - CMA-ES no longer stops early: the history of generation bests behind two
